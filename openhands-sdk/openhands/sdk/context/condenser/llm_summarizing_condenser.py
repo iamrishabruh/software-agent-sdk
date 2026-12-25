@@ -305,13 +305,15 @@ class LLMSummarizingCondenser(RollingCondenser):
 
         suffix_events_to_keep: set[int] = set()
 
+        # A short view may not have room for both the protected prefix and
+        # a summary at the half-size target. Keep no suffix in that case.
         if Reason.REQUEST in reasons:
             target_size = len(view) // 2
-            suffix_events_to_keep.add(target_size - self.keep_first - 1)
+            suffix_events_to_keep.add(max(0, target_size - self.keep_first - 1))
 
         if Reason.EVENTS in reasons:
             target_size = self.max_size // 2
-            suffix_events_to_keep.add(target_size - self.keep_first - 1)
+            suffix_events_to_keep.add(max(0, target_size - self.keep_first - 1))
 
         if Reason.TOKENS in reasons:
             # Compute the number of tokens we need to eliminate to be under half the

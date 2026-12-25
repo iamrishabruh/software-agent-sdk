@@ -1070,6 +1070,33 @@ def _system_prompt_event(
 
 
 @pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize("view_size", [6, 8, 9, 10, 12])
+async def test_short_condensation_request_preserves_prefix(
+    mock_llm: LLM, asynchronous: bool, view_size: int
+) -> None:
+    """Manual condensation must not reset a short view with a valid suffix."""
+    condenser = LLMSummarizingCondenser(llm=mock_llm, max_size=240, keep_first=4)
+    events: list[Event] = [
+        _system_prompt_event(),
+        *[message_event(f"Event {i}") for i in range(view_size - 1)],
+        CondensationRequest(),
+    ]
+    view = View.from_events(events)
+    assert len(view) == view_size
+    assert condenser.get_condensation_reasons(view) == {Reason.REQUEST}
+
+    if asynchronous:
+        result = await condenser.acondense(view)
+    else:
+        result = condenser.condense(view)
+
+    assert isinstance(result, Condensation)
+    assert result.summary_offset == 4
+    assert result.forgotten_event_ids.isdisjoint(event.id for event in view.events[:4])
+    assert len(result.forgotten_event_ids) > 0
+
+
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
 async def test_token_condensation_resets_when_only_a_summary_can_be_forgotten(
     mock_llm: LLM, asynchronous: bool
 ) -> None:
